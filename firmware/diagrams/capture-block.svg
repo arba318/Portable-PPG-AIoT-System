@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="472" viewBox="0 0 1120 472" role="img" aria-labelledby="title desc">
+  <title id="title">Revision 1 firmware block diagram</title>
+  <desc id="desc">The MAX30102 samples red and infrared PPG. The ESP32-S3 polls the sensor FIFO over I²C, assembles a ten-second window, checks timing and quality, and sends JSON to the Mac over USB serial. On the shared I²C bus, the optional SSD1306 shows capturing before each window and the result afterward. USB serial operates with or without the display.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#087b74"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, -apple-system, sans-serif; fill: #152b3b; }
+      .title { font-size: 32px; font-weight: 700; }
+      .board { font-size: 22px; font-weight: 700; }
+      .label { font-size: 17px; font-weight: 700; }
+      .detail { font-size: 14px; fill: #415668; }
+      .bus { font-size: 13px; font-weight: 700; fill: #00685f; }
+      .link { fill: none; stroke: #087b74; stroke-width: 2.5; marker-end: url(#arrow); }
+      .step { fill: #fff; stroke: #b1c6cc; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1120" height="472" fill="#f5f9fa"/>
+  <text x="32" y="50" class="title">Firmware block diagram</text>
+  <text x="33" y="78" class="detail">Revision 1 · USB bench capture</text>
+
+  <rect x="32" y="135" width="177" height="104" rx="12" class="step"/>
+  <text x="50" y="166" class="label">MAX30102</text>
+  <text x="50" y="192" class="detail">Fingertip red + IR PPG</text>
+  <text x="50" y="215" class="detail">100 Hz per channel</text>
+
+  <rect x="276" y="112" width="566" height="197" rx="15" fill="#e7f2f1" stroke="#91b9b7" stroke-width="1.5"/>
+  <text x="298" y="146" class="board">ESP32-S3-N16R8</text>
+  <text x="818" y="146" text-anchor="end" class="detail">ESP-IDF</text>
+
+  <rect x="298" y="162" width="153" height="118" rx="10" class="step"/>
+  <text x="312" y="193" class="label">FIFO capture</text>
+  <text x="312" y="218" class="detail">Poll and decode</text>
+  <text x="312" y="240" class="detail">Discard 50 startup</text>
+  <text x="312" y="258" class="detail">sample pairs</text>
+
+  <rect x="481" y="162" width="159" height="118" rx="10" class="step"/>
+  <text x="495" y="193" class="label">Window check</text>
+  <text x="495" y="218" class="detail">1,000 pairs · 10 s</text>
+  <text x="495" y="240" class="detail">Timing, FIFO loss,</text>
+  <text x="495" y="258" class="detail">clipping and contact</text>
+
+  <rect x="670" y="162" width="150" height="118" rx="10" class="step"/>
+  <text x="684" y="193" class="label">JSON record</text>
+  <text x="684" y="218" class="detail">Accepted: samples</text>
+  <text x="684" y="240" class="detail">Rejected: reason</text>
+  <text x="684" y="258" class="detail">and sample count</text>
+
+  <path d="M209 197 H298" class="link"/>
+  <text x="246" y="184" text-anchor="middle" class="bus">I²C</text>
+  <path d="M451 221 H481" class="link"/>
+  <path d="M640 221 H670" class="link"/>
+  <path d="M820 221 H927" class="link"/>
+  <text x="875" y="208" text-anchor="middle" class="bus">USB serial</text>
+
+  <rect x="927" y="176" width="161" height="90" rx="12" class="step"/>
+  <text x="945" y="208" class="label">Mac / VS Code</text>
+  <text x="945" y="234" class="detail">115200 baud monitor</text>
+  <text x="1088" y="290" text-anchor="end" class="detail">Serial continues without the OLED.</text>
+
+  <path d="M560 280 V335" class="link"/>
+  <rect x="481" y="335" width="330" height="91" rx="10" class="step"/>
+  <text x="495" y="362" class="label">SSD1306 OLED · 128 × 64</text>
+  <text x="495" y="386" class="detail">Before capture: CAPTURING</text>
+  <text x="495" y="407" class="detail">After capture: WINDOW OK or retry guidance</text>
+  <text x="33" y="451" class="detail">Shared I²C bus 0 · 100 kHz · MAX30102 0x57 · optional OLED 0x3C or 0x3D</text>
+</svg>

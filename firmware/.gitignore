@@ -1,0 +1,5 @@
+.pio/
+.host-build/
+sdkconfig.*
+!sdkconfig.defaults
+.DS_Store

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="558" viewBox="0 0 1120 558" role="img" aria-labelledby="title desc">
+  <title id="title">USB bench wiring with MAX30102 and optional SSD1306</title>
+  <desc id="desc">USB carries power and serial data between the Mac and ESP32-S3. GPIO 8 connects to SDA on both I²C modules, and GPIO 9 connects to SCL on both. All grounds are common. Connect each dashed 3.3 V power branch only after checking that module's input supply and I²C pull-ups. The MAX30102 interrupt pin is open.</desc>
+  <defs>
+    <style>
+      text { font-family: system-ui, -apple-system, sans-serif; fill: #152b3b; }
+      .title { font-size: 32px; font-weight: 700; }
+      .heading { font-size: 20px; font-weight: 700; }
+      .label { font-size: 16px; font-weight: 700; }
+      .detail { font-size: 15px; fill: #415668; }
+      .device { fill: #fff; stroke: #a9bdca; stroke-width: 1.5; }
+      .wire { fill: none; stroke-width: 3; }
+      .sda { stroke: #006f6b; }
+      .scl { stroke: #2855a1; }
+      .ground { stroke: #455766; }
+      .power { stroke: #a45311; stroke-dasharray: 8 6; }
+      .amber { fill: #86420b; }
+      .sda-pin { fill: #006f6b; }
+      .scl-pin { fill: #2855a1; }
+      .ground-pin { fill: #455766; }
+      .power-pin { fill: #a45311; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="558" fill="#f5f9fa"/>
+  <text x="32" y="50" class="title">USB bench wiring</text>
+  <text x="33" y="78" class="detail">Shared I²C bus · use the pin labels printed on each board</text>
+
+  <rect x="503" y="102" width="114" height="40" rx="8" class="device"/>
+  <text x="560" y="129" text-anchor="middle" class="heading">Mac</text>
+  <path d="M560 142 V175" class="wire ground"/>
+  <text x="576" y="162" class="detail">USB data + power</text>
+
+  <rect x="32" y="175" width="258" height="262" rx="12" class="device"/>
+  <text x="52" y="208" class="heading">MAX30102 breakout</text>
+  <text x="52" y="233" class="detail">H010 · I²C address 0x57</text>
+
+  <rect x="423" y="175" width="274" height="262" rx="12" fill="#e7f2f1" stroke="#91b9b7" stroke-width="1.5"/>
+  <text x="560" y="208" text-anchor="middle" class="heading">ESP32-S3-N16R8</text>
+  <text x="560" y="233" text-anchor="middle" class="detail">A130 · I²C bus 0 · 100 kHz</text>
+
+  <rect x="830" y="175" width="258" height="262" rx="12" class="device"/>
+  <text x="850" y="208" class="heading">SSD1306 OLED</text>
+  <text x="850" y="233" class="detail">Optional · I²C 0x3C or 0x3D</text>
+
+  <g class="label" text-anchor="end">
+    <text x="271" y="277">SDA</text>
+    <text x="271" y="313">SCL</text>
+    <text x="271" y="349">GND</text>
+    <text x="271" y="385" class="amber">VCC / VIN*</text>
+  </g>
+  <g class="label" text-anchor="middle">
+    <text x="560" y="260">GPIO 8 · SDA</text>
+    <text x="560" y="296">GPIO 9 · SCL</text>
+    <text x="560" y="332">GND</text>
+    <text x="560" y="368" class="amber">3V3*</text>
+  </g>
+  <g class="label">
+    <text x="850" y="277">SDA</text>
+    <text x="850" y="313">SCL</text>
+    <text x="850" y="349">GND</text>
+    <text x="850" y="385" class="amber">VCC*</text>
+  </g>
+  <path d="M290 271 H830" class="wire sda"/>
+  <path d="M290 307 H830" class="wire scl"/>
+  <path d="M290 343 H830" class="wire ground"/>
+  <path d="M290 379 H830" class="wire power"/>
+
+  <g class="sda-pin">
+    <circle cx="290" cy="271" r="4"/><circle cx="560" cy="271" r="5"/><circle cx="830" cy="271" r="4"/>
+  </g>
+  <g class="scl-pin">
+    <circle cx="290" cy="307" r="4"/><circle cx="560" cy="307" r="5"/><circle cx="830" cy="307" r="4"/>
+  </g>
+  <g class="ground-pin">
+    <circle cx="290" cy="343" r="4"/><circle cx="560" cy="343" r="5"/><circle cx="830" cy="343" r="4"/>
+  </g>
+  <g class="power-pin">
+    <circle cx="290" cy="379" r="4"/><circle cx="560" cy="379" r="5"/><circle cx="830" cy="379" r="4"/>
+  </g>
+  <text x="52" y="414" class="detail">INT: leave open (FIFO polling)</text>
+  <text x="850" y="414" class="detail">M009 · 128 × 64 · I²C module</text>
+
+  <rect x="32" y="459" width="1056" height="68" rx="10" fill="#fff3dd" stroke="#d3b486"/>
+  <text x="48" y="486" class="label amber">* Confirm power and pull-ups for each module before connecting the dashed wires.</text>
+  <text x="48" y="510" class="detail">Unplug USB while wiring. Use 3V3 only for modules rated for 3.3 V input with compatible I²C pull-ups.</text>
+</svg>
