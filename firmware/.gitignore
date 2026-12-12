@@ -3,3 +3,5 @@
 sdkconfig.*
 !sdkconfig.defaults
 .DS_Store
+src/ppg_trained_model.h
+__pycache__/

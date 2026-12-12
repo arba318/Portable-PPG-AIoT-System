@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portable PPG</title>
+<style>
+:root{color-scheme:dark;--bg:#0d171d;--panel:#14232b;--ink:#edf6f7;--muted:#a5bdc4;--line:#344d56;--accent:#91e4ce;--error:#ffb4a5;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,2.5rem)}h1,h2,p{margin:0}h1{font-size:2rem;letter-spacing:-.04em}h2{font-size:1rem}header,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+small,.muted{color:var(--muted)}.mode{font-size:.8rem;color:var(--accent);border:1px solid var(--line);padding:.35rem .7rem;border-radius:99px}.panel{margin-top:1rem;border:1px solid var(--line);border-radius:.9rem;background:var(--panel);padding:clamp(.85rem,3vw,1.4rem)}form{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}label{display:grid;gap:.35rem;flex:1 1 12rem;font-size:.88rem}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:.5rem;padding:.65rem .8rem;background:#0e1a21;min-height:44px}button{font-weight:650;cursor:pointer}.primary{background:var(--accent);color:#09271f;border-color:transparent}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.notice{margin-top:.6rem;min-height:1.3rem;font-size:.9rem;color:var(--muted)}.notice[data-error="true"]{color:var(--error)}
+figure{margin:.9rem 0 0}canvas{width:100%;height:12rem;display:block;border:1px solid var(--line);border-radius:.5rem;background:#0f1c22}figcaption{font-size:.8rem;color:var(--muted);margin-top:.4rem}.controls{justify-content:flex-start;margin-top:.9rem}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:0}.stats div{min-width:0}.stats dt{font-size:.8rem;color:var(--muted)}.stats dd{margin:.3rem 0 0;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.note{margin-top:.85rem}.msg{font-size:.9rem;color:var(--muted);margin-top:.5rem}progress{width:100%;height:.6rem;margin-top:.6rem;accent-color:var(--accent)}@media(max-width:35rem){.stats{grid-template-columns:1fr 1fr}.stats div:last-child{grid-column:1 / -1}canvas{height:10rem}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Portable PPG</h1><span class="mode" id="mode">Device console</span></header>
+<section class="panel" aria-label="Device access">
+<form id="connect"><label for="key">Dashboard key<input id="key" type="password" autocomplete="off" required maxlength="16" placeholder="From the USB serial monitor"></label><button type="submit" class="primary">Connect</button></form>
+<p id="connection" class="notice" role="status">Enter your dashboard key to connect.</p>
+</section>
+<section class="panel" aria-labelledby="wave-title">
+<div class="row"><h2 id="wave-title">Infrared waveform</h2><small id="progress-label">0 / 1,000 samples</small></div>
+<figure><canvas id="wave" role="img" aria-label="Infrared PPG waveform"></canvas><figcaption id="wave-caption">Waveform appears during a capture.</figcaption></figure>
+<progress id="progress" max="1000" value="0" aria-label="Capture progress"></progress>
+<div class="controls"><button id="start" class="primary" disabled>Start capture</button><button id="cancel" disabled>Cancel</button><button id="export" disabled>Export JSON</button></div>
+<p id="action" class="notice" role="status"></p>
+</section>
+<section class="panel" aria-label="Capture results">
+<dl class="stats"><div><dt>Session</dt><dd id="phase">Idle</dd></div><div><dt>Signal quality</dt><dd id="quality">Awaiting capture</dd></div><div><dt>Experimental SBP / DBP</dt><dd id="estimate">—</dd></div></dl>
+<p class="msg" id="guidance" role="status">Connect to begin a measurement.</p>
+<p class="note"><small>Experimental estimates are for research use.</small></p>
+</section>
+</main>
+<script>
+'use strict';
+const byId = (id) => document.getElementById(id);
+const canvas = byId('wave');
+let key = '', snapshot = null, timer, version = 0, busy = false;
+const advice = {
+  accepted:['Accepted','The window is available for export.'],
+  contact_lost:['Contact lost','Adjust your finger and try again.'],
+  clipped:['Clipped','Shade the sensor and try again.'],
+  flat_signal:['Flat signal','Reposition your finger and try again.'],
+  ambient_overflow:['Bright ambient light','Shade the sensor and try again.'],
+  sensor_io:['Sensor disconnected','Check the sensor connection.'],
+  sensor_not_found:['Sensor mismatch','Check the sensor connection.'],
+  sensor_reset:['Sensor restarted','Check sensor power and try again.'],
+  fifo_backlog:['Capture interrupted','Try another capture.'],
+  fifo_overflow:['Samples lost','Try another capture.'],
+  capture_timing:['Timing out of range','Try another capture.']
+};
+function set(id, value) { const element = byId(id); if (element.textContent !== value) element.textContent = value; }
+function draw(values) {
+  const {width, height} = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d'); ctx.scale(ratio, ratio);
+  ctx.strokeStyle = '#233943'; ctx.beginPath();
+  for (let i = 1; i < 5; i++) {ctx.moveTo(0,height*i/5);ctx.lineTo(width,height*i/5);}
+  for (let i = 1; i < 10; i++) {ctx.moveTo(width*i/10,0);ctx.lineTo(width*i/10,height);}
+  ctx.stroke();
+  if (values.length < 2) return;
+  const minimum = Math.min(...values), maximum = Math.max(...values);
+  ctx.beginPath(); ctx.strokeStyle = '#91e4ce'; ctx.lineWidth = 2;
+  values.forEach((value,i) => {
+    const x = 10+(width-20)*i/249, y = height-14-(height-28)*(value-minimum)/Math.max(maximum-minimum,1);
+    if (!i) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+function render(data) {
+  snapshot = data;
+  const live = data && data.phase === 'capturing';
+  const queued = data?.phase === 'queued';
+  const accepted = data && data.phase === 'accepted';
+  let phase = data ? data.phase[0].toUpperCase()+data.phase.slice(1) : 'Offline';
+  let [quality, next] = data?.phase === 'idle' ? ['Awaiting capture','Start when the sensor is in place.'] :
+    queued ? ['Waiting to start','The device will start as soon as it is ready.'] :
+    live ? ['Checking signal','Hold your finger still until capture ends.'] :
+    data?.phase === 'cancelled' ? ['Cancelled','Start another capture when ready.'] :
+    data ? (advice[data.quality] || ['Rejected','Try another capture.']) : ['Unavailable','Connect to begin a measurement.'];
+  set('mode', data?.source === 'replay' ? 'Synthetic replay' : 'Device console');
+  set('phase',phase); set('quality',quality); set('guidance',next);
+  set('estimate',accepted && data.estimate ? `${data.estimate.sbp.toFixed(1)} / ${data.estimate.dbp.toFixed(1)} mmHg` : '—');
+  const count = data?.sample_count || 0;
+  set('progress-label',`${count.toLocaleString()} / 1,000 samples`);
+  byId('progress').value=count;
+  const values = data?.waveform || [];
+  set('wave-caption', values.length ? '25 Hz display trace · amplitude scaled to the window' : 'Waveform appears during a capture.');
+  draw(values);
+  byId('start').disabled = !data || live || queued || busy;
+  byId('cancel').disabled = !(live || queued) || busy;
+  byId('export').disabled = !accepted || busy;
+}
+function connection(message, error = false) {
+  byId('connection').dataset.error = String(error);
+  set('connection',message);
+}
+async function request(path, options={}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2400);
+  try {
+    const response = await fetch(path, {...options, headers:{'X-PPG-Key':key}, cache:'no-store', signal:controller.signal});
+    if (!response.ok) {const error=new Error('Request failed');error.status=response.status;throw error;}
+    return response.status === 204 ? null : await response.json();
+  } finally {clearTimeout(timeout);}
+}
+async function poll(epoch) {
+  if (!key || epoch !== version) return;
+  try {
+    const data = await request('/api/state');
+    if (epoch !== version) return;
+    connection('Connected');
+    render(data);
+  } catch(error) {
+    if (epoch !== version) return;
+    render(null);
+    if (error.status === 401) {connection('Key not accepted. Check the USB serial monitor.', true); return;}
+    connection('Device unavailable. Reconnecting…', true);
+  }
+  if (epoch === version) timer = setTimeout(() => poll(epoch), document.hidden ? 1600 : 300);
+}
+byId('connect').addEventListener('submit',event=>{
+  event.preventDefault();clearTimeout(timer);key=byId('key').value.trim();
+  render(null);connection('Connecting…');poll(++version);
+});
+async function command(path,options,download) {
+  if (busy) return;
+  const epoch=version;busy=true;render(snapshot);
+  try {
+    const result=await request(path,options);
+    if (epoch !== version) return;
+    if (download) {
+      const url=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download=`ppg-${result.session_id}.json`;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+    }
+    set('action',download ? 'Capture exported.' : path.includes('cancel') ? 'Capture cancelled.' : 'Capture requested.');
+  } catch (error) {
+    if (epoch === version) set('action', error.status === 409 ? 'The session changed. Check the current capture.' : 'Request failed. Check the device connection.');
+  } finally {busy=false;render(snapshot);}
+}
+byId('start').onclick=()=>command('/api/start',{method:'POST'});
+byId('cancel').onclick=()=>command('/api/cancel?id='+snapshot.session_id,{method:'POST'});
+byId('export').onclick=()=>command('/api/record?id='+snapshot.session_id,{},true);
+window.addEventListener('resize',()=>draw(snapshot?.waveform || []));
+render(null);
+</script>
+</body>
+</html>

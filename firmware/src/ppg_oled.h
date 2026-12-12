@@ -17,6 +17,8 @@ typedef enum {
     PPG_OLED_SHADE_SENSOR,
     PPG_OLED_CHECK_SENSOR,
     PPG_OLED_RETRY,
+    PPG_OLED_READY,
+    PPG_OLED_CANCELLED,
 } ppg_oled_screen_t;
 
 bool ppg_oled_init(const ppg_oled_t *display);

@@ -48,6 +48,8 @@ static const screen_copy_t screen_copy[] = {
     [PPG_OLED_SHADE_SENSOR] = {"RETRY", "SHADE SENSOR"},
     [PPG_OLED_CHECK_SENSOR] = {"SENSOR", "CHECK CONNECTION"},
     [PPG_OLED_RETRY] = {"RETRY", "NEXT WINDOW SOON"},
+    [PPG_OLED_READY] = {"READY", "START IN DASHBOARD"},
+    [PPG_OLED_CANCELLED] = {"CANCELLED", "START WHEN READY"},
 };
 
 static void draw_text(uint8_t *frame, size_t top, const char *text, size_t scale)

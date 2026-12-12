@@ -10,10 +10,12 @@ void ppg_record_write(FILE *output, uint32_t window_id, const ppg_capture_t *cap
     fprintf(output, "{\"type\":\"ppg_window\",\"schema_version\":1,\"window_id\":%" PRIu32
                     ",\"sample_rate_hz\":%d,\"sample_period_us\":%d,\"sample_count\":%zu"
                     ",\"first_sample_device_us\":%" PRId64 ",\"observed_span_us\":%" PRId64
-                    ",\"lost_samples_lower_bound\":%u,\"accepted\":%s,\"quality\":\"%s\"",
+                    ",\"lost_samples_lower_bound\":%u,\"accepted\":%s,\"quality\":\"%s\""
+                    ",\"source\":\"%s\"",
             window_id, PPG_SAMPLE_RATE_HZ, PPG_SAMPLE_PERIOD_US, capture->count,
             metadata->first_sample_device_us, metadata->observed_span_us,
-            metadata->lost_samples_lower_bound, accepted ? "true" : "false", ppg_result_name(result));
+            metadata->lost_samples_lower_bound, accepted ? "true" : "false", ppg_result_name(result),
+            metadata->synthetic ? "replay" : "sensor");
     if (accepted) {
         fputs(",\"samples\":[", output);
         for (size_t index = 0; index < capture->count; ++index) {

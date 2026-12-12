@@ -1,13 +1,20 @@
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "max30102_fifo.h"
+#include "ppg_cloud.h"
+#include "ppg_device.h"
+#include "ppg_local.h"
+#include "ppg_model.h"
 #include "ppg_oled.h"
 #include "ppg_record.h"
+#include "ppg_replay.h"
+#include "sdkconfig.h"
 
 enum {
     I2C_SDA_GPIO = 8,
@@ -41,6 +48,7 @@ enum {
 
 static const char *TAG = "ppg";
 static ppg_capture_t capture;
+static float infrared[PPG_WINDOW_SAMPLES];
 
 typedef struct {
     int64_t first_sample_observed_us;
@@ -141,7 +149,8 @@ static ppg_result_t fifo_fault(max30102_fifo_state_t state)
     return PPG_SENSOR_IO;
 }
 
-static ppg_result_t acquire_window(i2c_master_dev_handle_t sensor, capture_metadata_t *metadata)
+static ppg_result_t acquire_window(i2c_master_dev_handle_t sensor, uint32_t session_id,
+                                  capture_metadata_t *metadata)
 {
     uint8_t bytes[MAX30102_FIFO_LIMIT * MAX30102_SAMPLE_BYTES];
     unsigned int warmup_remaining = WARMUP_SAMPLES;
@@ -149,6 +158,7 @@ static ppg_result_t acquire_window(i2c_master_dev_handle_t sensor, capture_metad
     int64_t previous_sample_us = previous_poll_us;
     while (capture.count < PPG_WINDOW_SAMPLES) {
         vTaskDelay(pdMS_TO_TICKS(POLL_INTERVAL_MS));
+        if (ppg_device_active_id() != session_id) return PPG_INCOMPLETE;
 
         uint8_t status;
         uint8_t pointers[3];
@@ -183,6 +193,7 @@ static ppg_result_t acquire_window(i2c_master_dev_handle_t sensor, capture_metad
             metadata->last_sample_observed_us = observed_sample_us;
             const ppg_sample_t sample = max30102_decode_sample(bytes + index * MAX30102_SAMPLE_BYTES);
             if (!ppg_capture_push(&capture, capture.count, sample)) return capture.fault;
+            if (!ppg_device_sample(session_id, sample)) return PPG_INCOMPLETE;
         }
     }
 
@@ -195,48 +206,93 @@ static ppg_result_t acquire_window(i2c_master_dev_handle_t sensor, capture_metad
     return PPG_ACCEPTED;
 }
 
+static ppg_result_t acquire_replay(uint32_t session_id, capture_metadata_t *metadata)
+{
+    TickType_t wake = xTaskGetTickCount();
+    for (size_t index = 0; index < PPG_WINDOW_SAMPLES; ++index) {
+        xTaskDelayUntil(&wake, pdMS_TO_TICKS(PPG_SAMPLE_PERIOD_US / 1000));
+        const ppg_sample_t sample = ppg_replay_sample(index);
+        if (!ppg_device_sample(session_id, sample)) return PPG_INCOMPLETE;
+        if (!ppg_capture_push(&capture, index, sample)) return capture.fault;
+        const int64_t observed = esp_timer_get_time();
+        if (index == 0) metadata->first_sample_observed_us = observed;
+        metadata->last_sample_observed_us = observed;
+    }
+    return PPG_ACCEPTED;
+}
+
 void app_main(void)
 {
-    i2c_master_bus_handle_t bus;
-    const i2c_master_bus_config_t bus_config = {
-        .i2c_port = I2C_NUM_0,
-        .sda_io_num = I2C_SDA_GPIO,
-        .scl_io_num = I2C_SCL_GPIO,
-        .clk_source = I2C_CLK_SRC_DEFAULT,
-        .glitch_ignore_cnt = 7,
-    };
-    ESP_ERROR_CHECK(i2c_new_master_bus(&bus_config, &bus));
-
-    i2c_master_dev_handle_t sensor;
-    const i2c_device_config_t device_config = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = SENSOR_ADDRESS,
-        .scl_speed_hz = I2C_SPEED_HZ,
-    };
-    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &device_config, &sensor));
-    ppg_oled_t display = connect_oled(bus);
-
-    ESP_LOGI(TAG, "Automatic 10-second PPG capture. Place a finger on the sensor.");
-    for (uint32_t window_id = 1;; ++window_id) {
+    ESP_ERROR_CHECK(ppg_device_init(esp_random()) ? ESP_OK : ESP_ERR_NO_MEM);
+    const bool replay = ppg_device_source()[0] == 'r';
+    i2c_master_dev_handle_t sensor = NULL;
+    ppg_oled_t display = {0};
+    if (!replay) {
+        i2c_master_bus_handle_t bus;
+        const i2c_master_bus_config_t bus_config = {
+            .i2c_port = I2C_NUM_0,
+            .sda_io_num = I2C_SDA_GPIO,
+            .scl_io_num = I2C_SCL_GPIO,
+            .clk_source = I2C_CLK_SRC_DEFAULT,
+            .glitch_ignore_cnt = 7,
+        };
+        ESP_ERROR_CHECK(i2c_new_master_bus(&bus_config, &bus));
+        const i2c_device_config_t device_config = {
+            .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+            .device_address = SENSOR_ADDRESS,
+            .scl_speed_hz = I2C_SPEED_HZ,
+        };
+        ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &device_config, &sensor));
+        display = connect_oled(bus);
+    }
+    const esp_err_t network = ppg_local_start();
+    const bool usb_bench = network != ESP_OK;
+    if (!usb_bench) {
+        ppg_cloud_start();
+        show_oled_status(&display, PPG_OLED_READY);
+    }
+    if (usb_bench) ESP_LOGI(TAG, "Automatic USB capture: %s", esp_err_to_name(network));
+    if (replay) ESP_LOGW(TAG, "Synthetic replay source active");
+    for (;;) {
+        if (usb_bench) ppg_device_start();
+        const uint32_t window_id = ppg_device_claim();
+        if (window_id == 0) {
+            vTaskDelay(pdMS_TO_TICKS(25));
+            continue;
+        }
         ppg_capture_reset(&capture);
         capture_metadata_t metadata = {0};
         // Refresh before the sensor starts filling its FIFO, then again after capture ends.
         show_oled_status(&display, PPG_OLED_CAPTURING);
-        ppg_result_t result = configure_sensor(sensor);
-        if (result == PPG_ACCEPTED) {
-            result = acquire_window(sensor, &metadata);
+        ppg_result_t result;
+        if (replay) {
+            result = acquire_replay(window_id, &metadata);
+        } else if ((result = configure_sensor(sensor)) == PPG_ACCEPTED) {
+            result = acquire_window(sensor, window_id, &metadata);
             const esp_err_t stop_error = write_register(sensor, REG_MODE, MODE_SHUTDOWN | MODE_RED_AND_IR);
             if (result == PPG_ACCEPTED && stop_error != ESP_OK) result = PPG_SENSOR_IO;
         }
         ppg_capture_mark_fault(&capture, result);
-        show_oled_status(&display, ppg_oled_result_screen(ppg_capture_result(&capture)));
         const ppg_record_metadata_t record = {
             .first_sample_device_us = metadata.first_sample_observed_us,
             .observed_span_us = metadata.last_sample_observed_us - metadata.first_sample_observed_us,
             .lost_samples_lower_bound = metadata.lost_samples_lower_bound,
+            .synthetic = replay,
         };
+        float sbp = 0, dbp = 0;
+        bool estimate = false;
+        if (!replay && ppg_frozen_model.kind != PPG_MODEL_NONE && ppg_capture_result(&capture) == PPG_ACCEPTED) {
+            float features[PPG_FEATURE_COUNT];
+            for (size_t i = 0; i < capture.count; ++i) infrared[i] = (float)capture.samples[i].ir;
+            estimate = ppg_features(infrared, features) && ppg_model_predict(&ppg_frozen_model, features, &sbp, &dbp);
+        }
+        if (!ppg_device_finish(window_id, &capture, &record, estimate, sbp, dbp)) {
+            if (ppg_device_active_id() == 0) show_oled_status(&display, PPG_OLED_CANCELLED);
+            continue; // A cancelled or superseded window cannot publish its stale result.
+        }
+        show_oled_status(&display, ppg_oled_result_screen(ppg_capture_result(&capture)));
         ppg_record_write(stdout, window_id, &capture, &record);
         fflush(stdout);
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        if (usb_bench) vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

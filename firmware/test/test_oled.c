@@ -48,7 +48,7 @@ int main(void)
 
     const ppg_oled_screen_t screens[] = {
         PPG_OLED_ACCEPTED, PPG_OLED_ADJUST_FINGER, PPG_OLED_SHADE_SENSOR,
-        PPG_OLED_CHECK_SENSOR, PPG_OLED_RETRY,
+        PPG_OLED_CHECK_SENSOR, PPG_OLED_RETRY, PPG_OLED_READY, PPG_OLED_CANCELLED,
     };
     for (size_t i = 0; i < sizeof(screens) / sizeof(screens[0]); ++i) {
         bus = (fake_bus_t){0};

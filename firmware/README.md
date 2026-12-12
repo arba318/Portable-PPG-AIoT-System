@@ -1,12 +1,21 @@
-# Revision 1 PPG capture
+# Portable PPG firmware
 
-The target is the ESP32-S3-N16R8 with a MAX30102 breakout and an optional SSD1306 OLED in the [project materials](../docs/hardware.md). PlatformIO uses the ESP32-S3-DevKitC-1 board definition with 16 MB flash. The ESP-IDF application checks the sensor, configures 100 Hz red and infrared capture, discards 50 startup samples, and processes one 1,000-pair window at a time. It stops acquisition before sending the record over USB serial, then waits one second before the next attempt. The OLED shows capture status and the serial record carries the PPG samples.
+The ESP32-S3-N16R8 captures 1,000 red and infrared PPG sample pairs per 10-second session at 100 Hz. The device hosts an offline dashboard with Start, Cancel, a live infrared waveform, and JSON export. The optional SSD1306 shows capture status. USB serial reports the result after the sensor stops. Inference and outbound HTTPS are available when their private configuration and model artifact are supplied.
+
+## Run on the Mac while waiting for hardware
+
+```sh
+make -C firmware test
+make -C firmware replay
+```
+
+Open the localhost address printed by `make replay` and enter its temporary dashboard key. The replay server binds only to `127.0.0.1` and runs the same C window and session rules used on the ESP32. It feeds a synthetic waveform at the device cadence and serves the exact embedded browser UI. **Synthetic replay** appears in the dashboard, and its export carries `"source":"replay"`. It supplies no blood-pressure estimate. Stop the server with Ctrl+C.
 
 ## Firmware block diagram
 
 ![MAX30102 capture and quality checks, with OLED status and independent JSON over USB serial](diagrams/capture-block.svg)
 
-The [firmware entry point](src/main.c) configures and polls the sensor. [Capture validation](src/ppg_capture.c) checks the completed window, and the [serial encoder](src/ppg_record.c) reports the result to the Mac.
+The [firmware entry point](src/main.c) configures and polls the sensor. [Capture validation](src/ppg_capture.c) checks the completed window. The [session state](src/ppg_session.c) supplies local and remote controls, and the [serial encoder](src/ppg_record.c) reports the result to the Mac.
 
 ## USB bench wiring
 
@@ -36,11 +45,37 @@ On boot, the firmware probes `0x3C` and `0x3D`. Before starting the sensor it sh
 Open this `firmware` folder as a PlatformIO project in VS Code, or run these commands from the repository root.
 
 ```sh
-make -C firmware test
-pio run -d firmware
+pio run -d firmware -e esp32-s3-n16r8
+pio run -d firmware -e esp32-s3-replay
 ```
 
-The Mac tests use synthetic red/IR data, FIFO register bytes, and the same C validation and JSON encoder compiled for the ESP32. They exercise complete and incomplete windows, sample order, rollover arithmetic, overflow, clipping, contact loss, flat signals, and transport errors. Address and undefined-behavior sanitizers run with the host tests. The build pins PlatformIO's Espressif platform to 7.0.1 with ESP-IDF 6.0.1.
+The sensor environment is the default. The second environment runs the dashboard on an ESP32 with synthetic PPG and bypasses the sensor and OLED. Both use Espressif platform 7.0.1 and ESP-IDF 6.0.1. The host suite covers FIFO and quality checks, OLED writes, session transitions, inference fixtures, the model packer, command expiry, and the replay HTTP flow.
+
+## Connect to the ESP32 dashboard
+
+1. Open the USB serial monitor at 115200 baud. Reset the board if the boot messages have already passed.
+2. Join the printed `Portable-PPG-…` Wi-Fi network using the **Wi-Fi password**. Open the access-point URL and enter the separate **Dashboard key** printed in the monitor.
+3. Choose **Start capture**. **Cancel** ends the current session; **Export JSON** becomes available after an accepted window. An unavailable device clears the displayed waveform and estimate.
+
+The access point works without internet. `pio run -d firmware -e esp32-s3-n16r8 -t menuconfig` exposes settings under **Portable PPG**. Set the trusted Wi-Fi SSID and password to add LAN access alongside the device access point. The dashboard API requires the printed key on either network. Use the local HTTP console only on the device’s WPA2 access point or a trusted LAN. Leave credentials in the ignored generated SDK configuration. Enable **Repeat captures on USB without Wi-Fi** to restore automatic serial bench capture.
+
+## Loading an experimental model
+
+The firmware accepts an exported ridge model or a bounded forest. A shallow decision tree uses the forest format with one root. `ppg_features()` in [ppg_model.c](src/ppg_model.c) computes the shared six features from a 1,000-sample, 100 Hz infrared window. The order is pulse rate in BPM, half-height width in seconds, normalized rise slope per second, mean normalized pulse area, prominence, and relative inter-beat variability. Use the same implementation and input rate during training and replay.
+
+Once the PulseDB pipeline has produced the fitted artifact, generate its local header and rebuild the sensor environment.
+
+```sh
+python3 firmware/tools/pack_model.py path/to/fitted-model.json firmware/src/ppg_trained_model.h
+pio run -d firmware -e esp32-s3-n16r8 -t clean
+pio run -d firmware -e esp32-s3-n16r8
+```
+
+The input requires `schema: 1`, `dataset: "PulseDB"`, and `kind: "ridge"` or `"forest"`. For ridge, `coefficients` has SBP and DBP rows with an intercept and six weights each. Fold fitted scaling into those coefficients. For forest, `roots` contains global node indices and `nodes` contains `feature`, `threshold`, `left`, and `right` for splits, or `feature: -1`, `sbp`, and `dbp` for leaves. A split uses the left child for values at or below its threshold. The runtime bounds traversal and rejects invalid outputs. The build without a model reports `estimate: null`. Model fixtures verify the software and are used only by the tests.
+
+## Optional Vercel transport
+
+The firmware-side HTTPS client is opt-in. Configure the trusted Wi-Fi, the full `https://` sync endpoint, and a per-device bearer token in the ignored SDK settings. It keeps local acquisition and the dashboard operating separately and waits for time synchronization before making verified TLS requests. The companion Vercel endpoint must implement the [device sync contract](DEVICE_SYNC.md). The hosted service and device-to-Vercel deployment have not been exercised yet.
 
 ## First USB bench test
 
@@ -52,7 +87,7 @@ pio run -d firmware -t upload
 pio device monitor -d firmware -b 115200
 ```
 
-If more than one serial port is listed, select the ESP32's USB port explicitly with `--upload-port` for upload and `--port` for the monitor. Use these checks to close Revision 1.
+If more than one serial port is listed, select the ESP32's USB port explicitly with `--upload-port` for upload and `--port` for the monitor. Start each window from the local dashboard unless USB bench mode is enabled. Use these checks to close Revision 1.
 
 | Check | Expected serial result |
 | --- | --- |
@@ -66,6 +101,6 @@ For a clean bench run, log every attempt until you have 20 accepted windows. Rev
 
 ## Serial record
 
-The firmware prints one newline-delimited JSON object of type `ppg_window` for every attempt. Accepted records contain `samples` as ordered `[red, ir]` ADC pairs. For replay, sample `i` has nominal offset `i × sample_period_us` relative to `first_sample_device_us`. That field is an ESP32 monotonic-clock estimate derived from FIFO polling. `observed_span_us` is based on the first and last FIFO observations and helps confirm the actual cadence. It is expected to be close to 9.99 seconds for a complete 100 Hz window.
+The firmware prints one newline-delimited JSON object of type `ppg_window` for every completed capture attempt. Cancelled windows are surfaced by the browser session state. Accepted records contain `samples` as ordered `[red, ir]` ADC pairs. Sample `i` has nominal offset `i × sample_period_us` relative to `first_sample_device_us`. That field is an ESP32 monotonic-clock estimate derived from FIFO polling. `observed_span_us` is based on the first and last FIFO observations and helps confirm the actual cadence. It is expected to be close to 9.99 seconds for a complete 100 Hz window.
 
 A rejected record carries a `quality` code, the observed sample count, and the FIFO loss counter's lower bound. A backlog or timing fault can invalidate a window while that counter still reads zero. The later dashboards can use the same codes to distinguish **accepted**, **adjust finger**, **retry capture**, and **check sensor connection**. Treat an earlier result as stale after a failed window.

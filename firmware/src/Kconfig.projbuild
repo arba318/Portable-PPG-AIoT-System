@@ -1,0 +1,34 @@
+menu "Portable PPG"
+
+config PPG_USB_BENCH_MODE
+    bool "Repeat captures on USB without Wi-Fi"
+    default n
+
+config PPG_REPLAY_SOURCE
+    bool "Use synthetic replay instead of the MAX30102"
+    default n
+    help
+        Exercises capture and presentation without the optical sensor.
+        The dashboard marks every session as replay.
+
+config PPG_STA_SSID
+    string "Trusted Wi-Fi network (optional)"
+    default ""
+    depends on !PPG_USB_BENCH_MODE
+
+config PPG_STA_PASSWORD
+    string "Trusted Wi-Fi password"
+    default ""
+    depends on !PPG_USB_BENCH_MODE
+
+config PPG_CLOUD_SYNC_URL
+    string "Full HTTPS device sync endpoint (optional)"
+    default ""
+    depends on !PPG_USB_BENCH_MODE
+
+config PPG_CLOUD_TOKEN
+    string "Per-device HTTPS bearer token"
+    default ""
+    depends on !PPG_USB_BENCH_MODE
+
+endmenu

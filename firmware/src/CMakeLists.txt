@@ -1,5 +1,9 @@
 idf_component_register(
     SRCS "main.c" "ppg_capture.c" "max30102_fifo.c" "ppg_record.c" "ppg_oled.c"
+         "ppg_session.c" "ppg_device.c" "ppg_local.c" "ppg_replay.c" "ppg_model.c"
+         "ppg_cloud.c" "ppg_cloud_protocol.c"
     INCLUDE_DIRS "."
-    REQUIRES esp_driver_i2c esp_timer freertos
+    EMBED_TXTFILES "web/index.html"
+    REQUIRES esp_driver_i2c esp_timer freertos esp_http_server esp_wifi esp_event
+             esp_netif nvs_flash esp_hw_support esp_http_client mbedtls
 )
