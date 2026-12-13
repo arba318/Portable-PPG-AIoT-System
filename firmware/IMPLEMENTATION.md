@@ -11,6 +11,8 @@
 - [x] Implement PPG feature extraction, model artifact validation, and inference. Verify the numerical path with synthetic inputs. A trained artifact and final model selection depend on PulseDB training and board benchmarking.
 - [x] Implement scoped, opt-in outbound HTTPS telemetry and expiring commands, with an explicit server contract. Verify the command parser and build with networking enabled.
 - [x] Build physical and replay variants for the ESP32-S3 and check the UI with replay fixtures.
+- [x] Freeze full-resolution PulseDB fixtures, generate the laptop reference, and prepare the serial comparison for the ESP32-S3 saved-window test.
+- [ ] Run the saved-window comparison on the actual ESP32-S3 and record numerical differences, internal heap, and processing time.
 - [ ] Confirm I²C, Wi-Fi, timing, heap, and OLED behavior on the actual device when it arrives.
 - [ ] Fit a PulseDB artifact, verify model parity and resource use, and exercise the authenticated Vercel endpoint from the device.
 

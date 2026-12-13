@@ -2,7 +2,10 @@
 
 #include <math.h>
 
-#if __has_include("ppg_trained_model.h")
+#if defined(PPG_SAVED_REPLAY)
+#define PPG_SAVED_MODEL_DEFINITION
+#include <ppg_saved_fixture.h>
+#elif __has_include("ppg_trained_model.h")
 #include "ppg_trained_model.h"
 #else
 const ppg_model_t ppg_frozen_model = {0};

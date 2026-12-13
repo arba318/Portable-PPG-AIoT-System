@@ -1,0 +1,9 @@
+{
+  "name": "portable-ppg-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": "24.x"},
+  "scripts": {"dev": "node dev.js", "test": "node --test", "simulate": "node simulate.js"},
+  "dependencies": {"pg": "^8.16.3"}
+}

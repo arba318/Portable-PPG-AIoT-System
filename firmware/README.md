@@ -81,9 +81,13 @@ pio run -d firmware -e esp32-s3-n16r8
 
 The input requires `schema: 1`, `dataset: "PulseDB"`, and `kind: "ridge"` or `"forest"`. For ridge, `coefficients` has SBP and DBP rows with an intercept and six weights each. Fold fitted scaling into those coefficients. For forest, `roots` contains global node indices and `nodes` contains `feature`, `threshold`, `left`, and `right` for splits, or `feature: -1`, `sbp`, and `dbp` for leaves. A split uses the left child for values at or below its threshold. The runtime bounds traversal and rejects invalid outputs. The build without a model reports `estimate: null`. Model fixtures verify the software and are used only by the tests.
 
+## Saved-window replay
+
+The [saved-window replay guide](SAVED_REPLAY.md) covers laptop-to-ESP32 feature and prediction checks using the local experimental candidate.
+
 ## Optional Vercel transport
 
-The firmware-side HTTPS client is opt-in. Configure the trusted Wi-Fi, the full `https://` sync endpoint, and a per-device bearer token in the ignored SDK settings. It keeps local acquisition and the dashboard operating separately and waits for time synchronization before making verified TLS requests. The companion Vercel endpoint must implement the [device sync contract](DEVICE_SYNC.md). The hosted service and device-to-Vercel deployment have not been exercised yet.
+The firmware-side HTTPS client is opt-in. Configure the trusted Wi-Fi, the full `https://` sync endpoint, and a per-device bearer token in the ignored SDK settings. It keeps local acquisition and the dashboard operating separately and waits for time synchronization before making verified TLS requests. The [remote dashboard and backend](web/README.md) implement the [device sync contract](DEVICE_SYNC.md) and can run locally with a simulated ESP32. Vercel deployment and physical-device sync are pending.
 
 ## First USB bench test
 

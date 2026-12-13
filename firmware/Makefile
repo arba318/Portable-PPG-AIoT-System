@@ -35,6 +35,7 @@ test-session: $(SESSION_TEST) $(MODEL_TEST) $(CLOUD_TEST) $(REPLAY_LIB)
 	./$(MODEL_TEST)
 	./$(CLOUD_TEST)
 	python3 -B test/test_model_packing.py
+	python3 -B test/test_saved_replay.py
 	python3 -B test/test_dashboard.py
 
 replay: $(REPLAY_LIB)

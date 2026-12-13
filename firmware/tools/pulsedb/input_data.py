@@ -77,6 +77,13 @@ def build_library(directory, sources):
     return ctypes.CDLL(str(library))
 
 
+def resample_125hz(waveform):
+    if waveform.shape != (1250,) or not np.isfinite(waveform).all():
+        return None
+    return np.ascontiguousarray(resample_poly(waveform.astype(np.float64), 4, 5, padtype="line"),
+                                dtype=np.float32)
+
+
 class NativeFeatures:
     def __init__(self, directory):
         self.extract = build_library(directory, [SOURCE / "ppg_model.c"]).ppg_features
@@ -84,10 +91,9 @@ class NativeFeatures:
         self.extract.restype = ctypes.c_bool
 
     def from_125hz(self, waveform):
-        if waveform.shape != (1250,) or not np.isfinite(waveform).all():
+        signal = resample_125hz(waveform)
+        if signal is None:
             return None
-        signal = np.ascontiguousarray(resample_poly(waveform.astype(np.float64), 4, 5, padtype="line"),
-                                      dtype=np.float32)
         values = np.empty(6, dtype=np.float32)
         if self.extract(signal.ctypes.data_as(FLOAT_POINTER), values.ctypes.data_as(FLOAT_POINTER)):
             return values

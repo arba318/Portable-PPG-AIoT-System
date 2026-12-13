@@ -1,3 +1,5 @@
+#ifndef PPG_SAVED_REPLAY
+
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -296,3 +298,5 @@ void app_main(void)
         if (usb_bench) vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }
+
+#endif // PPG_SAVED_REPLAY

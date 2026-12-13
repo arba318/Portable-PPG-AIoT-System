@@ -4,5 +4,6 @@ sdkconfig.*
 !sdkconfig.defaults
 .DS_Store
 src/ppg_trained_model.h
+src/ppg_saved_fixture.h
 __pycache__/
 .pulsedb/

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portable PPG · Remote console</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="shell masthead">
+    <div class="brand"><span class="mark" aria-hidden="true">PPG</span><strong>Portable PPG</strong></div>
+    <p id="link" class="link" data-online="false" role="status">Operator locked</p>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div><h1>Remote console</h1><p id="context">Connect to view the device’s infrared signal and control a capture.</p></div>
+      <form id="access">
+        <label for="key">Operator key</label>
+        <div class="access-row">
+          <input id="key" type="password" autocomplete="off" maxlength="256" required>
+          <button id="connect">Connect</button>
+        </div>
+      </form>
+      <button id="disconnect" hidden>Disconnect</button>
+    </div>
+
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <div class="workspace">
+      <section class="signal" aria-labelledby="wave-title">
+        <div class="section-head">
+          <div><h2 id="wave-title">Infrared waveform</h2><p id="source">Waiting for device telemetry</p></div>
+          <span class="rate">25 Hz</span>
+        </div>
+        <figure>
+          <div class="plot">
+            <canvas id="wave" role="img" aria-label="Infrared PPG waveform"></canvas>
+            <p id="empty" class="empty">The waveform appears during capture.</p>
+          </div>
+          <figcaption><span>0 s</span><span>2 s</span><span>4 s</span><span>6 s</span><span>8 s</span><span>10 s</span></figcaption>
+        </figure>
+        <div class="capture-progress">
+          <label for="progress">Capture progress</label>
+          <span id="sample-count">0 / 1,000 samples</span>
+          <progress id="progress" max="1000" value="0"></progress>
+        </div>
+      </section>
+
+      <aside class="session" aria-labelledby="session-title">
+        <div class="section-head"><h2 id="session-title">Session</h2><span id="session-id" class="rate">—</span></div>
+        <p id="phase" class="phase" role="status">Idle</p>
+        <dl class="readings">
+          <div><dt>Signal quality</dt><dd id="quality">Awaiting capture</dd></div>
+          <div><dt>Experimental SBP / DBP</dt><dd id="estimate">—</dd></div>
+          <div><dt>Last device update</dt><dd id="seen">—</dd></div>
+        </dl>
+        <div class="controls">
+          <button id="start" class="primary" disabled>Start capture</button>
+          <button id="cancel" disabled>Cancel capture</button>
+        </div>
+        <p class="command" id="command" role="status">Connect to send commands.</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
