@@ -11,6 +11,14 @@ make -C firmware replay
 
 Open the localhost address printed by `make replay` and enter its temporary dashboard key. The replay server binds only to `127.0.0.1` and runs the same C window and session rules used on the ESP32. It feeds a synthetic waveform at the device cadence and serves the exact embedded browser UI. **Synthetic replay** appears in the dashboard, and its export carries `"source":"replay"`. It supplies no blood-pressure estimate. Stop the server with Ctrl+C.
 
+## System architecture
+
+![System architecture showing the ESP32-S3, its local dashboard, and pending PulseDB and Vercel integration](diagrams/system-architecture.svg)
+
+## Firmware architecture
+
+![Firmware architecture showing the capture worker, shared session state, local HTTP server, and optional HTTPS task](diagrams/firmware-architecture.svg)
+
 ## Firmware block diagram
 
 ![MAX30102 capture and quality checks, with OLED status and independent JSON over USB serial](diagrams/capture-block.svg)
@@ -63,7 +71,7 @@ The access point works without internet. `pio run -d firmware -e esp32-s3-n16r8 
 
 The firmware accepts an exported ridge model or a bounded forest. A shallow decision tree uses the forest format with one root. `ppg_features()` in [ppg_model.c](src/ppg_model.c) computes the shared six features from a 1,000-sample, 100 Hz infrared window. The order is pulse rate in BPM, half-height width in seconds, normalized rise slope per second, mean normalized pulse area, prominence, and relative inter-beat variability. Use the same implementation and input rate during training and replay.
 
-Once the PulseDB pipeline has produced the fitted artifact, generate its local header and rebuild the sensor environment.
+The [PulseDB training workflow](tools/pulsedb/README.md) fits candidates from the official VitalDB-derived subject files and checks Python predictions against the compiled firmware evaluator. After validating a model for the target device, generate its local header and rebuild the sensor environment.
 
 ```sh
 python3 firmware/tools/pack_model.py path/to/fitted-model.json firmware/src/ppg_trained_model.h

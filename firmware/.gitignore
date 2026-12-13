@@ -5,3 +5,4 @@ sdkconfig.*
 .DS_Store
 src/ppg_trained_model.h
 __pycache__/
+.pulsedb/
